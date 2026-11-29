@@ -1,10 +1,16 @@
 package com.todo.lite.ui
 
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.border
@@ -32,6 +38,7 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -49,7 +56,9 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.painterResource
 import kotlin.math.roundToInt
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -81,24 +90,43 @@ object Ink {
     var Accent by mutableStateOf(Color(0xFF0A84FF))
     val Blue: Color get() = Accent
 
-    val Purple = Color(0xFF6E5BE8)
-    val Red = Color(0xFFFF3B30)
-    val Green = Color(0xFF34C759)
-    val Orange = Color(0xFFF2994A)
-    val Bg = Color(0xFFF2F2F7)
-    val Card = Color(0xFFFFFFFF)
-    val Fill = Color(0xFFE6E6EB)
-    val Text = Color(0xFF111114)
-    val Sub = Color(0xFF8A8A8E)
-    val Hint = Color(0xFFB0B0B6)
-    val Chevron = Color(0xFFB7B7BC)
-    val Divider = Color(0xFFEFEFF2)
-    val TabBg = Color(0xFFF6F6F9)
-    val TabSelected = Color(0xFFE4E4E9)
-    val IconTint = Color(0xFF6D6D72)
+    var Purple by mutableStateOf(Color(0xFF6E5BE8))
+    var Red by mutableStateOf(Color(0xFFFF3B30))
+    var Green by mutableStateOf(Color(0xFF34C759))
+    var Orange by mutableStateOf(Color(0xFFF2994A))
+    var Bg by mutableStateOf(Color(0xFFF2F2F7))
+    var Card by mutableStateOf(Color(0xFFFFFFFF))
+    var Fill by mutableStateOf(Color(0xFFE6E6EB))
+    var Text by mutableStateOf(Color(0xFF111114))
+    var Sub by mutableStateOf(Color(0xFF8A8A8E))
+    var Hint by mutableStateOf(Color(0xFFB0B0B6))
+    var Chevron by mutableStateOf(Color(0xFFB7B7BC))
+    var Divider by mutableStateOf(Color(0xFFEFEFF2))
+    var TabBg by mutableStateOf(Color(0xFFF6F6F9))
+    var TabSelected by mutableStateOf(Color(0xFFE4E4E9))
+    var IconTint by mutableStateOf(Color(0xFF6D6D72))
+
+    /** 深浅色切换：只改中性色，主题色由用户在「外观」里单独选择。 */
+    fun applyDark(dark: Boolean) {
+        Purple = if (dark) Color(0xFF9B8CFF) else Color(0xFF6E5BE8)
+        Red = if (dark) Color(0xFFFF6B63) else Color(0xFFFF3B30)
+        Green = if (dark) Color(0xFF30D158) else Color(0xFF34C759)
+        Orange = if (dark) Color(0xFFFFB65C) else Color(0xFFF2994A)
+        Bg = if (dark) Color(0xFF0F1013) else Color(0xFFF2F2F7)
+        Card = if (dark) Color(0xFF1B1D22) else Color(0xFFFFFFFF)
+        Fill = if (dark) Color(0xFF272A31) else Color(0xFFE6E6EB)
+        Text = if (dark) Color(0xFFF3F4F6) else Color(0xFF111114)
+        Sub = if (dark) Color(0xFF9EA4AE) else Color(0xFF8A8A8E)
+        Hint = if (dark) Color(0xFF6F7580) else Color(0xFFB0B0B6)
+        Chevron = if (dark) Color(0xFF5F6570) else Color(0xFFB7B7BC)
+        Divider = if (dark) Color(0xFF2A2D34) else Color(0xFFEFEFF2)
+        TabBg = if (dark) Color(0xFF16181C) else Color(0xFFF6F6F9)
+        TabSelected = if (dark) Color(0xFF2B2F37) else Color(0xFFE4E4E9)
+        IconTint = if (dark) Color(0xFFAAB0BA) else Color(0xFF6D6D72)
+    }
 }
 
-val AppVersion = "v0.1.0"
+val AppVersion = "v0.3.0"
 
 @Composable
 fun T(
@@ -149,9 +177,11 @@ fun AppScaffold(
     showVersion: Boolean = false,
     navIcon: (@Composable () -> Unit)? = null,
     floating: (@Composable BoxScope.() -> Unit)? = null,
+    listState: LazyListState = rememberLazyListState(),
+    header: (@Composable () -> Unit)? = null,
+    action: (@Composable () -> Unit)? = null,
     content: LazyListScope.() -> Unit,
 ) {
-    val listState = rememberLazyListState()
     val collapse = remember {
         derivedStateOf {
             if (listState.firstVisibleItemIndex > 0) 1f
@@ -174,7 +204,9 @@ fun AppScaffold(
                 showVersion = showVersion,
                 collapse = collapse,
                 navIcon = navIcon,
+                action = action,
             )
+            if (header != null) header()
             LazyColumn(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -212,6 +244,7 @@ private fun CollapsingHeader(
     showVersion: Boolean,
     collapse: State<Float>,
     navIcon: (@Composable () -> Unit)?,
+    action: (@Composable () -> Unit)? = null,
 ) {
     // 布局相关的折叠状态只在跨越阈值时重组一次，避免滚动期间每帧重组
     val compact by remember { derivedStateOf { collapse.value > 0.5f } }
@@ -240,22 +273,39 @@ private fun CollapsingHeader(
             }
         }
         Spacer(Modifier.height(if (compact) 10.dp else 16.dp))
-        Box(
-            modifier = Modifier.height(48.dp),
-            contentAlignment = Alignment.CenterStart,
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(48.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            T(
-                title,
-                size = 34,
-                weight = FontWeight.Black,
-                modifier = Modifier.graphicsLayer {
-                    val c = collapse.value
-                    val s = 1f - 0.35f * c
-                    scaleX = s
-                    scaleY = s
-                    transformOrigin = TransformOrigin(0f, 0.5f)
-                },
-            )
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .height(48.dp),
+                contentAlignment = Alignment.CenterStart,
+            ) {
+                T(
+                    title,
+                    size = 34,
+                    weight = FontWeight.Black,
+                    modifier = Modifier.graphicsLayer {
+                        val c = collapse.value
+                        val s = 1f - 0.35f * c
+                        scaleX = s
+                        scaleY = s
+                        transformOrigin = TransformOrigin(0f, 0.5f)
+                    },
+                )
+            }
+            if (action != null) {
+                Box(
+                    modifier = Modifier.weight(1f),
+                    contentAlignment = Alignment.CenterEnd,
+                ) {
+                    action()
+                }
+            }
         }
         if (subtitle.isNotEmpty()) {
             Box(
@@ -560,14 +610,41 @@ fun SegmentedControl(items: List<String>, selected: Int, onSelect: (Int) -> Unit
     }
 }
 
-/** 空态卡片，交给 Mochi 的 MochiEmptyState 渲染。 */
+/** 空态卡片，交给 Mochi 的 MochiEmptyState 渲染；图标做轻微浮动与呼吸，避免画面太死。 */
 @Composable
 fun EmptyCard(icon: String, tint: Color, title: String, desc: String) {
+    val transition = rememberInfiniteTransition(label = "emptyFloat")
+    val floatY by transition.animateFloat(
+        initialValue = 0f,
+        targetValue = -7f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 1800, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse,
+        ),
+        label = "emptyFloatY",
+    )
+    val breath by transition.animateFloat(
+        initialValue = 0.97f,
+        targetValue = 1.04f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 2200, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse,
+        ),
+        label = "emptyBreath",
+    )
     MochiEmptyState(
         title = title,
         message = desc,
         icon = {
-            MochiIonicon(icon, size = 44.dp, style = MochiIconStyle.Filled, tint = tint)
+            Box(
+                modifier = Modifier.graphicsLayer {
+                    translationY = floatY
+                    scaleX = breath
+                    scaleY = breath
+                },
+            ) {
+                MochiIonicon(icon, size = 44.dp, style = MochiIconStyle.Filled, tint = tint)
+            }
         },
     )
 }
@@ -742,7 +819,28 @@ fun TextDialog(title: String, body: String, onDismiss: () -> Unit) {
     }
 }
 
-/** 弹窗统一外框：半透明遮罩 + 白色圆角卡片，onDismiss 为 null 时点遮罩不关闭。 */
+/** 带图片的弹窗，用于赞赏码这类需要整张展示的内容。 */
+@Composable
+fun ImageDialog(title: String, desc: String, imageRes: Int, onDismiss: () -> Unit) {
+    DialogFrame(onDismiss = onDismiss) {
+        T(title, size = 18, weight = FontWeight.SemiBold, textAlign = TextAlign.Center)
+        Spacer(Modifier.height(8.dp))
+        T(desc, size = 13, color = Ink.Sub, textAlign = TextAlign.Center)
+        Spacer(Modifier.height(16.dp))
+        Image(
+            painter = painterResource(imageRes),
+            contentDescription = title,
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(16.dp)),
+            contentScale = ContentScale.Fit,
+        )
+        Spacer(Modifier.height(18.dp))
+        PillButton(text = "关闭", modifier = Modifier.fillMaxWidth(), onClick = onDismiss)
+    }
+}
+
+/** 弹窗统一外框：半透明遮罩 + 圆角卡片，onDismiss 为 null 时点遮罩不关闭。 */
 @Composable
 private fun DialogFrame(onDismiss: (() -> Unit)?, content: @Composable ColumnScope.() -> Unit) {
     Box(
