@@ -1,8 +1,12 @@
 package com.todo.lite.ui
 
 import android.Manifest
+import android.content.Context
+import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Build
+import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.core.animateFloatAsState
@@ -39,10 +43,13 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
+import com.todo.lite.R
 import com.todo.lite.data.RemindLeadOptions
+import com.todo.lite.data.SettingsStore
 import com.todo.lite.data.TodoState
 import com.todo.lite.data.remindLabel
 import ui.feice.mochi.basic.MochiBarIconButton
@@ -71,6 +78,9 @@ fun ProfileScreen(
     onMessage: (String) -> Unit,
     accent: Color,
     remindLead: Long,
+    themeMode: Int,
+    updateChecking: Boolean,
+    onCheckUpdate: () -> Unit,
     onOpenAppearance: () -> Unit,
     onOpenRemind: () -> Unit,
 ) {
@@ -86,6 +96,7 @@ fun ProfileScreen(
     )
     var confirm by remember { mutableIntStateOf(0) }
     var showText by remember { mutableIntStateOf(0) }
+    var showReward by remember { mutableStateOf(false) }
 
     val exportLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CreateDocument("application/json"),
@@ -190,6 +201,14 @@ fun ProfileScreen(
                     value = accentNameOf(accent),
                     onClick = onOpenAppearance,
                 )
+                RowDivider(inset = 64.dp)
+                ActionRow(
+                    icon = "moon",
+                    tint = Ink.Purple,
+                    title = "深色模式",
+                    value = themeModeLabel(themeMode),
+                    onClick = onOpenAppearance,
+                )
             }
         }
 
@@ -261,7 +280,21 @@ fun ProfileScreen(
                 RowDivider()
                 InfoRow("当前版本", AppVersion)
                 RowDivider()
+                InfoRow(
+                    stringResource(R.string.check_update),
+                    if (updateChecking) stringResource(R.string.update_checking) else AppVersion,
+                    onClick = onCheckUpdate,
+                )
+                RowDivider()
                 InfoRow("作者", "酷安 @然后啊然后")
+                RowDivider()
+                InfoRow("QQ 群", "取件快码", onClick = { openLink(context, QQ_GROUP_URL) })
+                RowDivider()
+                InfoRow("酷安主页", "@然后啊然后", onClick = { openLink(context, COOLAPK_URL) })
+                RowDivider()
+                InfoRow("GitHub", "ranhou2", onClick = { openLink(context, GITHUB_URL) })
+                RowDivider()
+                InfoRow("赞赏码", "谢谢老板", onClick = { showReward = true })
                 RowDivider()
                 InfoRow("免责声明", "查看", onClick = { showText = 1 })
                 RowDivider()
@@ -335,6 +368,29 @@ fun ProfileScreen(
             onDismiss = { showText = 0 },
         )
     }
+
+    if (showReward) {
+        ImageDialog(
+            title = "赞赏码",
+            desc = "如果「今日事」帮到了你，可以请作者喝杯奶茶",
+            imageRes = R.drawable.appreciation_qr,
+            onDismiss = { showReward = false },
+        )
+    }
+}
+
+private const val QQ_GROUP_URL =
+    "https://qun.qq.com/universal-share/share?ac=1&authKey=EPR3nHn%2Br3BxfewHqSlaPkhyu2CN%2FN3gmq%2FKhs9Sp8Vu%2B%2F92r6GMmdo3tsXiPCBn&busi_data=eyJncm91cENvZGUiOiIxMDAxMzAwNzAzIiwidG9rZW4iOiJ6MVRISG1XTWhHbGluaW1ZalYyS3JoZjhkcExYbnFjU0puYlRrYU1pYkY5a2VFM1dkVk1idGhNZ0R3MjNIVkpyIiwidWluIjoiMTM3MDE2MjMxMiJ9&data=reRVyK2lxwoGWoiX9sXQmBKvDcAmUkpMvF72MYgPQAvZTB8hB7AKJ6DYcrzw6Hl0SuEa3L87zijRGlFfCXu-wg&svctype=4&tempid=h5_group_info"
+private const val COOLAPK_URL = "https://www.coolapk.com/u/27888540"
+private const val GITHUB_URL = "https://github.com/ranhou2"
+
+/** 用系统浏览器打开链接；没有可用应用时给出提示而不是崩溃。 */
+private fun openLink(context: Context, url: String) {
+    runCatching {
+        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+    }.onFailure {
+        Toast.makeText(context, "未找到可打开链接的应用", Toast.LENGTH_SHORT).show()
+    }
 }
 
 /** 二级选色页：iOS 设置风格的行式列表，点行即切换主题色。 */
@@ -342,12 +398,14 @@ fun ProfileScreen(
 fun AppearanceScreen(
     accent: Color,
     onAccentChange: (Color) -> Unit,
+    themeMode: Int,
+    onThemeModeChange: (Int) -> Unit,
     onBack: () -> Unit,
     onSelectTab: (Int) -> Unit,
 ) {
     AppScaffold(
         title = "外观",
-        subtitle = "主题色 · 浅色系",
+        subtitle = "主题色 · ${themeModeLabel(themeMode)}",
         selectedTab = 2,
         onSelectTab = onSelectTab,
         navIcon = {
@@ -412,12 +470,36 @@ fun AppearanceScreen(
                     .padding(top = 14.dp),
             )
         }
+
+        item { GroupTitle("深色模式") }
+        item {
+            CardBox(padding = PaddingValues(16.dp)) {
+                SegmentedControl(
+                    items = listOf("跟随系统", "浅色", "深色"),
+                    selected = themeMode,
+                    onSelect = onThemeModeChange,
+                )
+                Spacer(Modifier.height(10.dp))
+                T(
+                    "跟随系统时会随手机的深色模式自动切换。",
+                    size = 13,
+                    color = Ink.Hint,
+                )
+            }
+        }
     }
 }
 
 /** 当前主题色对应的名称。 */
 internal fun accentNameOf(accent: Color): String =
     AccentChoices.firstOrNull { it.color.toArgb() == accent.toArgb() }?.name ?: "自定义"
+
+/** 深色模式当前选择的名称。 */
+internal fun themeModeLabel(mode: Int): String = when (mode) {
+    SettingsStore.THEME_LIGHT -> "浅色"
+    SettingsStore.THEME_DARK -> "深色"
+    else -> "跟随系统"
+}
 
 /** 二级提醒设置页：选择截止前多久弹窗提醒。 */
 @Composable

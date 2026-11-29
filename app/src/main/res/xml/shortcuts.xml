@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutId="new_todo"
+        android:shortcutLongLabel="@string/shortcut_new_todo_long"
+        android:shortcutShortLabel="@string/shortcut_new_todo_short">
+        <intent
+            android:action="com.todo.lite.NEW_TODO"
+            android:targetClass="com.todo.lite.MainActivity"
+            android:targetPackage="com.todo.lite" />
+    </shortcut>
+</shortcuts>

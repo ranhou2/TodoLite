@@ -28,10 +28,22 @@ class SettingsStore(context: Context) {
         prefs.edit().putLong(KEY_REMIND_LEAD, minutes).apply()
     }
 
-    private companion object {
-        const val KEY_ACCENT = "accent"
-        const val KEY_WELCOME = "welcome_seen_v1"
-        const val KEY_REMIND_LEAD = "remind_lead_minutes"
-        val DEFAULT_ACCENT = 0xFF0A84FF.toInt()
+    /** 深色模式：0 跟随系统，1 浅色，2 深色。 */
+    fun loadThemeMode(): Int = prefs.getInt(KEY_THEME_MODE, THEME_SYSTEM)
+
+    fun saveThemeMode(mode: Int) {
+        prefs.edit().putInt(KEY_THEME_MODE, mode).apply()
+    }
+
+    companion object {
+        const val THEME_SYSTEM = 0
+        const val THEME_LIGHT = 1
+        const val THEME_DARK = 2
+
+        private const val KEY_ACCENT = "accent"
+        private const val KEY_WELCOME = "welcome_seen_v1"
+        private const val KEY_REMIND_LEAD = "remind_lead_minutes"
+        private const val KEY_THEME_MODE = "theme_mode"
+        private val DEFAULT_ACCENT = 0xFF0A84FF.toInt()
     }
 }

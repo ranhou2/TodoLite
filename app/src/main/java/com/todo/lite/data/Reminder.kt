@@ -32,8 +32,10 @@ fun remindLabel(minutes: Long): String = when (minutes) {
 }
 
 private const val EXTRA_TODO_ID = "todo_id"
+
+/** 通知点击后带进主界面、用于定位并高亮对应待办的 extra key。 */
+const val EXTRA_FOCUS_TODO = "focus_todo_id"
 private const val CHANNEL_ID = "due_reminders"
-private const val DAY_MILLIS = 86_400_000L
 
 /**
  * 截止提醒调度：截止日当天结束（24:00）前提前量时刻用 AlarmManager 唤醒发通知。
@@ -52,9 +54,13 @@ object ReminderScheduler {
             val now = System.currentTimeMillis()
             todos.forEach { todo ->
                 if (todo.done) return@forEach
-                // 截止按「当天结束」计算：11月27日 → 27 日 24:00
-                val dayEnd = Due.dayOf(todo.due)?.plus(DAY_MILLIS) ?: return@forEach
-                val remindAt = dayEnd - lead * 60_000L
+                // 截止时刻：优先结构化 dueAt，旧数据回退文案解析
+                val end = if (todo.dueAt > 0L) {
+                    todo.dueAt
+                } else {
+                    Due.dueEndMillis(todo.due) ?: return@forEach
+                }
+                val remindAt = end - lead * 60_000L
                 if (remindAt > now) wanted[todo.id] = remindAt
             }
         }
@@ -135,8 +141,11 @@ private fun notifyDue(context: Context, todo: Todo) {
     )
     val contentIntent = PendingIntent.getActivity(
         context,
-        0,
-        Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+        // requestCode 按待办区分，避免多条通知的点击行为互相覆盖
+        (todo.id and 0x7FFFFFFFL).toInt(),
+        Intent(context, MainActivity::class.java)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+            .putExtra(EXTRA_FOCUS_TODO, todo.id),
         PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
     )
     val notification = NotificationCompat.Builder(context, CHANNEL_ID)
